@@ -98,7 +98,7 @@ respective owners. Edit your own saves responsibly.
 
 ## Credits
 
-Built by **[The IOn Project](https://github.com/TheIOn-Project)**. The bank IO layer
+Built by **[The IOn Project](https://www.theionproject.com/)**. The bank IO layer
 and the Lottery Defense save-format decoding are original work; the STARCODE value
 cipher is a reimplementation of the community STARCODE library's public algorithm.
 
