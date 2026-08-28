@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>StarBank</RootNamespace>
+    <AssemblyName>StarBank</AssemblyName>
+    <ApplicationIcon>Resources\StarBank.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <Product>Lottery Defense Bank Editor</Product>
+    <AssemblyTitle>Lottery Defense Bank Editor</AssemblyTitle>
+    <Description>Recovery and editor for StarCraft II Lottery Defense save banks</Description>
+    <Company>The IOn Project</Company>
+    <Authors>The IOn Project</Authors>
+    <Copyright>Copyright (c) The IOn Project</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="LotteryDefence\webui\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

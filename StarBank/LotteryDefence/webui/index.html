@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lottery Defense Bank Editor</title>
+<style>
+  :root {
+    --bg:#06111a; --panel:#0b1622; --edge:#1b3a52; --edge2:#12293c;
+    --text:#c9d8e4; --dim:#6e8598; --cyan:#3bd6ff; --gold:#f4c95d;
+    --green:#37e27b; --red:#ff5964; --amber:#c9973b;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",system-ui,sans-serif; padding:16px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  header { background:var(--panel); border:1px solid var(--edge); padding:10px 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .brand { letter-spacing:.35em; color:var(--dim); font-weight:600; font-size:13px; }
+  .tab { background:transparent; border:1px solid var(--edge); color:var(--dim); padding:7px 16px; font-weight:700; letter-spacing:.08em; cursor:pointer; }
+  .tab.active { color:var(--cyan); border-color:var(--cyan); background:#0c2233; }
+  .file { color:var(--dim); font-family:Consolas,monospace; font-size:12px; margin-left:4px; }
+  .btn { background:var(--panel); border:1px solid var(--edge); color:var(--text); padding:7px 14px; font-weight:700; letter-spacing:.05em; cursor:pointer; }
+  .btn:hover { background:var(--edge2); }
+  .btn.gold { color:var(--gold); border-color:var(--gold); }
+  .btn.green { color:var(--green); border-color:var(--green); }
+  .btn.dim { color:var(--dim); }
+  .btn:disabled { opacity:.35; cursor:default; }
+  #banner { margin-top:10px; border:1px solid var(--amber); background:#241a08; color:var(--gold); padding:8px 12px; display:none; }
+  #banner.ok { border-color:var(--green); background:#07231a; color:var(--green); }
+  #banner.err { border-color:var(--red); background:#2a0d12; color:var(--red); }
+  main { display:grid; grid-template-columns:minmax(340px,430px) 1fr; gap:14px; margin-top:14px; align-items:start; }
+  @media (max-width:980px){ main { grid-template-columns:1fr; } }
+  /* Jewel + Rune sit side by side under Difficulty Records, filling the right space */
+  .jr-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; align-items:start; }
+  @media (max-width:1300px){ .jr-row { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--edge); padding:14px; }
+  .card h2 { font-size:13px; letter-spacing:.15em; color:var(--gold); margin-bottom:12px; }
+  .idline { font-size:19px; font-weight:700; }
+  .idline .titletag { color:var(--red); }
+  .stat { display:grid; grid-template-columns:110px 1fr auto; gap:8px; align-items:center; margin:9px 0; }
+  .stat label { color:var(--cyan); }
+  .stat input { background:#0c2233; border:1px solid var(--edge); color:#fff; font:600 15px Consolas,monospace; padding:6px 8px; width:130px; }
+  .stat input:read-only { background:transparent; border-color:var(--edge2); color:var(--text); }
+  .ro { color:var(--dim); font-size:11px; }
+  .note { color:var(--dim); font-size:12px; margin-top:10px; }
+  .rank { margin-top:6px; padding:10px; border:1px solid var(--edge2); background:#081826; }
+  .rank .cur { color:var(--cyan); font-size:20px; font-weight:800; }
+  .rank .next { color:var(--dim); font-size:12px; margin-top:3px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--edge); border:1px solid var(--edge); }
+  .cell { background:var(--panel); padding:10px 12px; display:flex; justify-content:space-between; align-items:center; min-height:64px; }
+  .cell .nm { font-weight:800; font-size:16px; }
+  .cell .sc { font-family:Consolas,monospace; color:var(--text); }
+  .cell .gr { font-weight:900; font-size:20px; }
+  .cell .stars { letter-spacing:2px; color:#3a4a5a; font-size:15px; }
+  .cell .stars .on { color:var(--gold); }
+  .tierin { width:34px; background:#0c2233; border:1px solid var(--edge); color:var(--gold);
+            font:700 14px Consolas,monospace; text-align:center; padding:3px 2px; }
+  .scorein { width:96px; background:#0c2233; border:1px solid var(--edge); color:#fff;
+             font:700 14px Consolas,monospace; padding:3px 6px; }
+  .bigval { font:700 16px Consolas,monospace; color:var(--text); }
+  .gradetip { color:var(--dim); font-size:10.5px; margin-top:3px; }
+  /* hover "?" tooltips */
+  .tip { position:relative; display:inline-flex; align-items:center; justify-content:center;
+         width:16px; height:16px; border:1px solid var(--edge); border-radius:50%;
+         color:var(--cyan); font:700 11px/1 "Segoe UI"; cursor:help; margin-left:6px; vertical-align:middle; }
+  .tip .tipbox { display:none; position:absolute; z-index:50; left:22px; top:-8px; width:300px;
+                 background:#0a1a29; border:1px solid var(--cyan); padding:10px 12px;
+                 font:12px/1.5 "Segoe UI"; color:var(--text); text-align:left; white-space:normal;
+                 box-shadow:0 6px 24px rgba(0,0,0,.6); }
+  .tip:hover .tipbox { display:block; }
+  .tip .tipbox h4 { color:var(--gold); font-size:12px; margin-bottom:6px; letter-spacing:.05em; }
+  .tip .tipbox table { border-collapse:collapse; width:100%; margin-top:4px; }
+  .tip .tipbox td { padding:1px 6px 1px 0; font-family:Consolas,monospace; font-size:11.5px; }
+  .tipRight .tipbox { left:auto; right:22px; }
+  .tipUp .tipbox { top:auto; bottom:-8px; }
+  /* game-style collection */
+  .slotrow { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:10px 0; }
+  .slotcard { border:1px solid var(--edge); background:#081826; padding:8px 10px; }
+  .slotcard .sl { color:var(--dim); font-size:10.5px; letter-spacing:.08em; }
+  .slotcard .si { font-weight:700; font-size:13.5px; margin-top:2px; }
+  .slotcard .si.eq { color:var(--gold); }
+  .slotcard .si.empty { color:#51616f; }
+  .slotcard button { float:right; margin-top:-30px; background:transparent; border:1px solid var(--edge);
+                     color:var(--dim); font-size:10px; padding:2px 7px; cursor:pointer; }
+  .catrow { margin:8px 0; }
+  .catrow .cathead { color:var(--cyan); font-size:11px; letter-spacing:.1em; margin-bottom:4px; }
+  .itemtile { display:inline-block; border:1px solid #22394c; background:#0a1a29; margin:2px;
+              padding:4px 7px; font-size:11.5px; cursor:pointer; color:#51616f; user-select:none; }
+  .itemtile.owned { color:var(--text); border-color:var(--cyan); }
+  .itemtile.equipped { color:var(--gold); border-color:var(--gold); background:#241d08; }
+  .itemtile .eqbtn { margin-left:7px; font-size:9.5px; letter-spacing:.05em;
+                     color:var(--dim); border-left:1px solid #22394c; padding-left:6px; }
+  .itemtile.equipped .eqbtn { color:var(--gold); }
+  .runes { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .rune { border:1px solid var(--edge2); padding:8px; text-align:center; }
+  .rune .v { font:700 17px Consolas,monospace; color:var(--cyan); }
+  .rune .k { color:var(--dim); font-size:11px; }
+  .hidden { display:none !important; }
+  .lock { color:var(--dim); font-size:11px; border:1px solid var(--edge2); padding:2px 6px; }
+</style>
+</head>
+<body>
+  <header>
+    <span class="brand">BANK&nbsp;EDITOR</span>
+    <button class="tab active" id="tab3">3-PLAYER</button>
+    <button class="tab" id="tab4">4-PLAYER</button>
+    <span class="file" id="fileLabel">scanning...</span>
+    <span style="flex:1"></span>
+    <button class="btn dim" id="btnRescan">RE-SCAN</button>
+    <button class="btn dim" id="btnRevert">REVERT</button>
+    <button class="btn gold" id="btnSave">BACKUP &amp; SAVE</button>
+    <button class="btn dim" id="chgLabel" disabled>CHANGES (0)</button>
+  </header>
+  <div id="banner"></div>
+
+  <!-- ============== 3-PLAYER ============== -->
+  <main id="page3">
+    <div>
+      <div class="card">
+        <div class="idline"><span class="ro">ID&nbsp;</span><span class="titletag" id="p3title"></span> <span id="p3name">...</span></div>
+        <div class="stat"><label>Total Score:</label><span class="bigval" id="p3score">-</span><span class="lock">sum of scores</span></div>
+        <div class="stat"><label>XP:<span class="tip">?<span class="tipbox"><h4>ACCOUNT XP</h4>
+          Your account experience, earned every game. Stored in the save and safe to edit here.
+          The map keeps four hidden tamper-check copies of this number; this tool rewrites all of
+          them in sync automatically, which is why hand-editing banks gets people flagged but this
+          does not.</span></span></label><input id="p3xp" inputmode="numeric"><span class="lock" style="color:var(--green);border-color:var(--green)">editable</span></div>
+        <div class="stat"><label>Stars:<span class="tip">?<span class="tipbox"><h4>STARS</h4>
+          Your star total is the sum of star values from every ACHIEVEMENT you have earned,
+          computed from your achievement bank with the map's own value table (verified to match the
+          game). Edit per-difficulty stars on the right: each difficulty has three categories
+          (Chaos, Perfect, Co-op), and each holds five milestone stars earned at 70/90/110/130/150
+          rounds. Click a star to set that count; the total updates live.</span></span></label><span class="bigval" id="p3stars">-</span><span class="lock">from achievements</span></div>
+        <div class="note">XP and each difficulty's best score are stored in your save and safe to edit here (every
+          write is validated and backed up; mirror banks stay in sync). Total Score is the sum of your difficulty
+          scores. Star icons and grades are recomputed by the map from your scores.</div>
+      </div>
+      <div class="card" style="margin-top:14px" id="collectionCard">
+        <h2>COLLECTION  (RUNES / PETS / ANNOUNCERS)<span class="tip">?<span class="tipbox"><h4>COLLECTION</h4>
+          The map's cosmetic system. You always have all four equip slots (one each for
+          rune/badge/spray, pet, decal, announcer); it is the ITEMS that get unlocked in game,
+          normally bought with GP. Click an item's name to mark it owned or not; press EQUIP to
+          put it in its slot (equipping marks it owned, like the game requires). GP itself is
+          recalculated by the map from your milestones, so it is not edited here.</span></span></h2>
+        <div class="stat"><label>Gems:<span class="tip">?<span class="tipbox"><h4>GEMS</h4>
+          The stored red-gem currency (capped at 500,000 by the map).</span></span></label>
+          <input id="colGems" inputmode="numeric"><span class="lock" style="color:var(--green);border-color:var(--green)">editable</span></div>
+        <div id="colEquips"></div>
+        <div class="note" style="margin:8px 0 4px">Items: click a name to toggle owned, EQUIP to wear it. Gold = equipped, blue = owned, grey = not owned.</div>
+        <div id="colOwned"></div>
+        <div class="note" style="margin-top:10px;border-top:1px solid var(--edge);padding-top:8px">
+          <b style="color:var(--gold)">GP is not editable.</b> The map recalculates it from your milestones
+          every load (about 1 GP per 75 stars, per prestige promotions, rounds, Ex/Honor rank, plus donations),
+          so there is nothing to set here. The one lever this tool controls is <b>stars</b> (75 stars = 1 GP).
+          GP above 24 converts to Attack Damage, and it raises your jewel drop rate.</div>
+      </div>
+
+      <div class="card" style="margin-top:14px" id="gemsCard">
+        <h2>COMBAT GEMS<span class="tip">?<span class="tipbox"><h4>COMBAT GEMS</h4>
+          Separate from cosmetics: these gems give gameplay bonuses (gas, upgrades, rank odds and
+          more). You have up to seven equip slots that unlock as your prestige tier rises; each slot
+          holds one gem. Equipping is editable here, and so is which gems you OWN: click a gem below
+          to grant or remove it. Ownership is written in the game's own plain import format and the
+          save is re-signed, so the game accepts it without a tamper reset and re-secures it on its
+          next save. A timestamped backup is always written first.</span></span></h2>
+        <div id="gemSlots"></div>
+        <div class="note" style="margin:8px 0 4px">Owned gems (click to grant / remove):</div>
+        <div id="gemOwned"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h2>ADVANCED (STORED COUNTERS)<span class="tip">?<span class="tipbox"><h4>WHAT IS THIS?</h4>
+          Two extra numbers stored in the same block as your XP. They are shown because they exist in
+          your save, not because you should change them. If you are just recovering XP, scores and
+          tiers, leave both alone.</span></span></h2>
+        <div class="stat"><label>Secondary:<span class="tip">?<span class="tipbox"><h4>SECONDARY STAT</h4>
+          The second tamper-checked counter next to XP. On your save (and most saves) it is 0; its
+          in-game meaning has not been pinned down yet. It is kept editable for recovery
+          completeness, and its tamper-check copies are synced on save.</span></span></label><input id="p3statB" inputmode="numeric"><span class="lock">mirrored</span></div>
+        <div class="stat"><label>Event ctr:<span class="tip">?<span class="tipbox"><h4>EVENT COUNTER</h4>
+          Counts up during play (+1 per event, +5 during a bonus state). Not tamper-mirrored, so it
+          is low risk to edit, but it has no known visible effect on your profile
+          screen.</span></span></label><input id="p3statC" inputmode="numeric"><span class="lock">not mirrored</span></div>
+        <div class="note" id="p3meta"></div>
+      </div>
+    </div>
+    <div>
+    <div class="card">
+      <h2>DIFFICULTY RECORDS
+        <button class="btn dim" id="btnAutoTiers" style="float:right;padding:4px 10px;font-size:11px">AUTO-FILL TIERS</button>
+        <span class="tip" style="float:right;margin:4px 8px 0 0">?<span class="tipbox tipRight"><h4>AUTO-FILL TIERS</h4>
+          Sets tier to 7 on every difficulty where you have a best score, since finishing a run
+          takes you past every tier milestone. Only raises tiers, never lowers; adjust any of them
+          manually after. Nothing is written until Backup &amp; Save.</span></span></h2>
+      <div class="note" style="margin:-4px 0 10px">Total Score (sum of all difficulties):
+        <span id="p3gridTotal" style="color:var(--gold);font-weight:600">-</span>
+        <span class="ro" style="margin-left:6px">updates as you edit</span></div>
+      <div class="grid" id="p3grid"></div>
+      <div class="note">Best score and tier (0-7) are both stored in your save and editable. Grade letters preview
+        live using the map's own per-difficulty thresholds (F, C, B, A, S, SS, SSS, X, XD, SXD, RXD); the line under
+        each score shows how far to the next grade. Star icons come from achievements (preview coming).</div>
+      <div class="note" style="margin-top:12px;border-top:1px solid var(--edge);padding-top:10px">
+        <b style="color:#ff7043">Bad-editor recovery.</b> If another editor inflated your Stars past the real cap
+        (210 max: 14 difficulties × 15) or corrupted your achievements, this zeroes every achievement bit and resets
+        your Stars total to 0. It clears legitimately-earned achievements too, so use it only to un-brick a save.
+        A timestamped backup is written first, and the write is re-read and verified like every other save.
+        <div style="margin-top:8px">
+          <button id="wipeAchBtn" class="btn" style="cursor:pointer;background:#2a1214;color:#ff7043;
+            border:1px solid #ff7043;border-radius:8px;padding:8px 16px;font:600 12px Consolas,monospace">Wipe ALL achievements (reset Stars to 0)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="jr-row">
+      <div class="card" id="jewelsCard">
+        <h2>JEWEL INVENTORY<span class="tip">?<span class="tipbox"><h4>JEWELS</h4>
+          Your gacha JEWELS (up to 30). A basic jewel has a shape (Regular / Triangular / Square)
+          and a colour (Purple / Green / Red / Yellow), plus nine stat rolls (0-5, shown as their
+          in-game percent). A NAMED jewel (like Passionate Garnet) or a MYTH jewel carries one
+          signature effect and can be enhanced +0..+6. Every field is capped to what the game
+          allows, so you cannot create a jewel that does not exist. MAX STATS fills all nine rolls.
+          Stored in your main save with a normal checksum, so editing is safe. (Master / Ultimate
+          RUNES are a separate system, edited in their own panel.)</span></span></h2>
+        <div class="note" id="jewelCount" style="margin-bottom:6px"></div>
+        <div id="jewelList"></div>
+        <label style="display:block;margin-top:8px"><input type="checkbox" id="jewelShowEmpty"> show empty inventory slots (capacity 30)</label>
+      </div>
+
+      <div class="card" id="masterRunesCard">
+        <h2>MASTER / ULTIMATE RUNE<span class="tip">?<span class="tipbox"><h4>RUNES</h4>
+          Your Master / Ultimate RUNE (separate from jewels). Each rune has eight stats (Attack
+          Damage, Attack Speed, Skill Damage, Bonus Minerals, Bonus Gas, Lives, Critical, SP Bonus),
+          one "Max Upgrade" modifier that boosts a race's unit cap (Terran Bio / Terran Mech / Zerg /
+          Protoss Bio / Protoss Mech), and a +N enhance. Every field is capped to the game's own
+          ranges. Stored in your main save with a normal checksum, so editing is safe.</span></span></h2>
+        <div id="masterRuneList"></div>
+        <div class="note" id="masterRuneNote" style="margin-top:4px"></div>
+      </div>
+    </div>
+    </div>
+  </main>
+
+  <!-- ============== 4-PLAYER ============== -->
+  <main id="page4" class="hidden">
+    <div>
+      <div class="card">
+        <div class="idline"><span class="ro">2014 MAP&nbsp;</span><span id="p4name"></span></div>
+        <div class="stat"><label>XP:</label><input id="p4xp" inputmode="numeric"><span class="lock" style="color:var(--green);border-color:var(--green)">editable</span></div>
+        <div class="rank"><div class="cur" id="p4rank">-</div><div class="next" id="p4next"></div></div>
+        <div class="stat" style="margin-top:14px"><label>Times played:</label><input id="p4tp" inputmode="numeric"></div>
+        <div class="stat"><label>Games cleared:</label><input id="p4cl" inputmode="numeric"></div>
+        <div class="stat"><label>Rounds survived:</label><input id="p4tr" inputmode="numeric"></div>
+        <div class="stat"><label>Saved score:</label><input id="p4ts" inputmode="numeric"></div>
+        <div class="note">Cleared: achievements at 30 / 100. Rounds: achievements at 500 / 1000 / 3000 / 5000.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>RUNES</h2>
+      <div class="runes" id="p4runes"></div>
+      <div class="note" id="p4runenote"></div>
+    </div>
+  </main>
+
+  <footer style="text-align:center;margin:26px 0 18px">
+    <button id="recipesBtn" class="btn" style="cursor:pointer;background:#12283a;color:var(--cyan);border:1px solid var(--cyan);
+      border-radius:8px;padding:9px 18px;font:600 13px Consolas,monospace;letter-spacing:.04em;margin-right:10px">📜 HIDDEN COMBINE RECIPES</button>
+    <button id="bmcBtn" style="cursor:pointer;background:#FFDD00;color:#000;border:1px solid #000;border-radius:8px;
+      padding:9px 18px;font:600 15px 'Cookie',Consolas,sans-serif;letter-spacing:.02em">🍺 Buy me a beer</button>
+    <div class="ro" style="margin-top:6px;font-size:11px">supports The IOn Project</div>
+  </footer>
+
+  <!-- Hidden recipe reference popup -->
+  <div id="recipeModal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(2,8,14,.82);
+      overflow:auto;padding:24px">
+    <div style="max-width:1100px;margin:0 auto;background:var(--panel);border:1px solid var(--cyan);
+        border-radius:10px;padding:0 0 20px">
+      <div style="position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--edge);
+          padding:14px 20px;display:flex;align-items:center;justify-content:space-between;border-radius:10px 10px 0 0">
+        <h2 style="margin:0;color:var(--gold)">HIDDEN COMBINE RECIPES</h2>
+        <button id="recipeClose" class="btn dim" style="padding:6px 14px;cursor:pointer">CLOSE ✕</button>
+      </div>
+      <div style="padding:12px 20px 0">
+        <div id="recipeTabs" style="display:flex;gap:8px;margin-bottom:12px"></div>
+        <div class="note" id="recipeIntro" style="margin-bottom:10px"></div>
+        <div id="recipeBody"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DIFF_COLORS = ["#2BE06A","#C8B7A6","#E8A33D","#39C0E8","#E858C8","#FFB300","#FF7043",
+                     "#FF4E50","#B388FF","#FF80AB","#9575CD","#E53935","#B0BEC5","#7E57C2"];
+let DATA = null;          //init payload from the host
+let tab = 3;
+let edited = {};          //field -> true
+let colState = null, colOrig = null;   //collection edit state
+let gemState = null, gemOrig = null;   //combat-gem equip edit state
+let gemOwnState = null, gemOwnOrig = null;   //combat-gem ownership edit state (Set of ids)
+//jewelState / jewelOrig declared with the jewel render helpers above
+
+//Grade thresholds per difficulty, extracted verbatim from the map's own
+//trigger code and verified against a real profile (8/8 grades matched).
+//Ladder (low to high): F below C, then C,B,A,S,SS,SSS,X,XD,SXD,RXD.
+const GRADE_NAMES  = ["C","B","A","S","SS","SSS","X","XD","SXD","RXD"];
+const GRADE_COLORS = ["#CEFFCE","#00FFFF","#FFFF00","#FF55D4","#FF2AAA","#FF0080",
+                      "#5E0000","#8000FF","#E8E800","#0000FF"];
+const GRADES = [
+  [16000,27000,43000,60000,79000,100000,130000,195000,293000,498100],
+  [18000,31000,48000,68000,88000,112000,146000,218000,328000,557600],
+  [20000,34000,53000,75000,99000,125000,163000,244000,366000,622200],
+  [23000,39000,61000,86000,112000,142000,185000,277000,415000,705500],
+  [26000,44000,69000,96000,126000,160000,208000,312000,468000,795600],
+  [29000,49000,77000,107000,140000,177000,218000,328000,491000,834700],
+  [32000,55000,85000,118000,155000,196000,241000,361000,541000,919700],
+  [35000,60000,92000,129000,169000,213000,263000,394000,591000,1004700],
+  [39000,66000,103000,143000,187000,237000,291000,437000,655000,1113500],
+  [43000,73000,113000,157000,207000,260000,321000,482000,722000,1227400],
+  [47000,79000,124000,172000,226000,285000,351000,527000,790000,1343000],
+  [51000,86000,134000,186000,244000,309000,380000,569000,854000,1451800],
+  [55000,95000,146000,204000,268000,338000,415000,622000,933000,1586100],
+  [60000,103000,160000,222000,291000,369000,454000,681000,1021000,1735700],
+];
+
+//Collection item catalog, extracted from the map's registration code
+//(id -> display name + category). Unregistered ids are hidden but their
+//ownership bits are preserved untouched.
+const ITEMS = (() => {
+  const t = {};
+  const add = (ids, names, cat) => ids.forEach((id, k) => t[id] = { name: names[k] || (cat + " " + id), cat });
+  add([1,2,3,4,5,6,7], ["Rank D","Rank A","Rank S","Rank SSS","Rank X","Rank XD","Rank SXD"], "Rank Rune");
+  add([8,9,10,11,12,13,14], ["Bronze Badge","Silver Badge","Gold Badge","Platinum Badge","Diamond Badge","Master Badge","Grandmaster Badge"], "Badge");
+  add([15,17,18,19,20,21,22,28,29,30,31,36,37,38,39], [], "Spray");
+  add([41,42,43,44,49,50,51,52,56,57,58], ["Zergling","Baneling","Broodling","Changeling","Raptor","Hunter","HoloHybrid","Kerrigan","HoloNova","Carbotling","MiniKeri"], "Pet");
+  add([59], ["Artifact"], "Special");
+  add([61,62,63,64,65,69,70,71,72,76,77,78], ["Animal 1","Animal 2","Shape 1","Sports 1","Workers 1","Fruits 1","Money 1","Sports 2","Summer 1","Summer 2","Heros","Taldarim"], "Decal");
+  add([81,82,83,84,85,86,87,92,93,94,95,96,97,98], ["Raynor","Artanis","Kerrigan","Swann","Alarak","Abathur","Fenix","Dva","Nova","Park","HanHorner","Day9","Dehaka","Mengsk"], "Announcer");
+  return t;
+})();
+const ITEM_CATS = ["Rank Rune","Badge","Pet","Announcer","Decal","Spray","Special"];
+function itemLabel(id) { return id > 0 && ITEMS[id] ? ITEMS[id].name : (id > 0 ? "Item " + id : "Empty"); }
+
+//The game's own equip pickers: slot 1 accepts ids 1-40, slot 2 41-60,
+//slot 3 61-80, slot 4 81-100. All four slots exist for every player;
+//it is the ITEMS that get unlocked, not the slots.
+const SLOT_NAMES = ["Rune / Badge / Spray", "Pet", "Decal", "Announcer"];
+function slotForId(id) { return id <= 40 ? 0 : id <= 60 ? 1 : id <= 80 ? 2 : 3; }
+
+function renderCollection() {
+  //Slot cards
+  const eq = $("colEquips"); eq.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "slotrow";
+  for (let s = 0; s < 4; s++) {
+    const id = colState.equips[s];
+    const card = document.createElement("div");
+    card.className = "slotcard";
+    card.innerHTML = `<div class="sl">SLOT ${s + 1} · ${SLOT_NAMES[s].toUpperCase()}</div>
+        <div class="si ${id > 0 ? "eq" : "empty"}">${itemLabel(id)}</div>
+        ${id > 0 ? `<button data-clear="${s}">CLEAR</button>` : ""}`;
+    row.appendChild(card);
+  }
+  eq.appendChild(row);
+  row.onclick = ev => {
+    const btn = ev.target.closest("button[data-clear]");
+    if (!btn) return;
+    const s = +btn.dataset.clear;
+    colState.equips[s] = 0;
+    markEdited(`3p.equip${s}`, colState.equips[s] !== colOrig.equips[s]);
+    renderCollection();
+  };
+
+  //Item tiles by category. Click the name = toggle owned; EQUIP puts it in
+  //its slot (and marks it owned, since the game only equips owned items).
+  const ow = $("colOwned"); ow.innerHTML = "";
+  for (const cat of ITEM_CATS) {
+    const ids = Object.keys(ITEMS).filter(id => ITEMS[id].cat === cat).map(Number);
+    if (!ids.length) continue;
+    const line = document.createElement("div");
+    line.className = "catrow";
+    line.innerHTML = `<div class="cathead">${cat.toUpperCase()}S · slot ${slotForId(ids[0]) + 1}</div>` +
+      ids.map(id => {
+        const equipped = colState.equips[slotForId(id)] === id;
+        const owned = colState.owned[id - 1];
+        return `<span class="itemtile ${equipped ? "equipped" : owned ? "owned" : ""}" data-id="${id}">
+                  ${ITEMS[id].name}<span class="eqbtn" data-eq="${id}">${equipped ? "EQUIPPED" : "EQUIP"}</span></span>`;
+      }).join("");
+    ow.appendChild(line);
+  }
+  ow.onclick = ev => {
+    const eqBtn = ev.target.closest("[data-eq]");
+    const tile = ev.target.closest(".itemtile");
+    if (!tile) return;
+    const id = +tile.dataset.id;
+    const s = slotForId(id);
+    if (eqBtn) {
+      if (colState.equips[s] === id) {
+        colState.equips[s] = 0;                      //unequip on second click
+      } else {
+        colState.equips[s] = id;
+        colState.owned[id - 1] = true;               //equipping implies owning
+        markEdited(`3p.own${id}`, colState.owned[id - 1] !== colOrig.owned[id - 1]);
+      }
+      markEdited(`3p.equip${s}`, colState.equips[s] !== colOrig.equips[s]);
+    } else {
+      colState.owned[id - 1] = !colState.owned[id - 1];
+      markEdited(`3p.own${id}`, colState.owned[id - 1] !== colOrig.owned[id - 1]);
+      if (!colState.owned[id - 1] && colState.equips[s] === id) {
+        colState.equips[s] = 0;                      //un-owning also unequips
+        markEdited(`3p.equip${s}`, colState.equips[s] !== colOrig.equips[s]);
+      }
+    }
+    renderCollection();
+  };
+}
+
+//Rune editor state + rendering
+let jewelState = null, jewelOrig = null;
+//kind: 0 Regular,1 Triangular,2 Square (shape+colour), 3 Named, 4 Myth
+const JEWEL_KINDS = ["Regular Jewel", "Triangular Jewel", "Square Jewel", "Named Jewel", "Myth Jewel"];
+function jewelKind(j) {
+  if (j.grade <= 2) return j.grade;
+  return j.type >= 51 ? 4 : 3;
+}
+function jewelName(j) {
+  const J = DATA.threePlayer.jewels;
+  if (j.grade <= 2) {
+    const shape = J.shapeNames[Math.max(0, Math.min(2, j.grade))];
+    const color = (j.type >= 1 && j.type <= 4) ? J.colorNames[j.type - 1] + " " : "";
+    return `${shape} ${color}Jewel`;
+  }
+  const nm = (J.namedJewels.find(n => n.id === j.type) || {}).name || `Jewel ${j.type}`;
+  const enh = Math.min(6, j.grade - 3);
+  return enh > 0 ? `${nm} +${enh}` : nm;
+}
+function jewelEffect(j) {
+  if (j.grade < 3) return "";
+  return (DATA.threePlayer.jewels.signatureEffects.find(e => e.id === j.type) || {}).desc || "";
+}
+function isJewelEmpty(j) {
+  return j.grade === 0 && j.type === 0 && j.effectRoll === 0 && j.stats.every(s => s === 0);
+}
+function renderJewels() {
+  const J = DATA.threePlayer.jewels;
+  const maxRoll = J.maxStatRoll ?? 5, maxEnh = J.maxEnhance ?? 6;
+  const showEmpty = document.getElementById("jewelShowEmpty")?.checked;
+  const list = document.getElementById("jewelList");
+  list.innerHTML = "";
+  const filled = jewelState.filter(j => !isJewelEmpty(j)).length;
+  const cnt = document.getElementById("jewelCount");
+  if (cnt) cnt.textContent = `${filled} of 30 jewel slots used.`;
+  const inputStyle = "background:#0c2233;border:1px solid var(--edge);color:#fff;padding:4px";
+  jewelState.forEach((j, i) => {
+    if (isJewelEmpty(j) && !showEmpty) return;
+    const kind = jewelKind(j);
+    const named = kind >= 3;
+    const card = document.createElement("div");
+    card.className = "slotcard";
+    card.style.cssText = "border:1px solid var(--edge);background:#081826;padding:8px 10px;margin:6px 0";
+    //Nine base stat rolls, 0..maxRoll dropdowns (hard-capped)
+    const statInputs = j.stats.map((v, si) => {
+      const abbr = J.statNames[si].split(" ").map(w => w[0]).join("");
+      const opts = Array.from({length: maxRoll + 1}, (_, n) =>
+        `<option value="${n}" ${n === Math.min(v, maxRoll) ? "selected" : ""}>${n}</option>`).join("");
+      const suffix = (si === 7 || si === 3) ? "" : "%";
+      return `<span title="${J.statNames[si]}" style="display:inline-block;margin:2px 10px 2px 0;font-size:11px;color:var(--dim)">${abbr}
+        <select class="jstat" data-i="${i}" data-s="${si}" style="${inputStyle};padding:2px">${opts}</select>
+        <span class="rsv" style="color:#51616f">=${Math.min(v,maxRoll) * J.statMultipliers[si]}${suffix}</span></span>`;
+    }).join("");
+    //Second control depends on kind: colour for basic jewels, jewel-name for named/Myth
+    let kindControl;
+    if (!named) {
+      const colorOpts = J.colorNames.map((c, ci) =>
+        `<option value="${ci + 1}" ${(ci + 1) === j.type ? "selected" : ""}>${c}</option>`).join("");
+      kindControl = `<span style="color:var(--dim);font-size:11px">colour
+        <select class="jcolor" data-i="${i}" style="${inputStyle};padding:2px">${colorOpts}</select></span>`;
+    } else {
+      const pool = J.namedJewels.filter(n => kind === 4 ? n.id >= 51 : n.id <= 24);
+      const nameOpts = pool.map(n => `<option value="${n.id}" ${n.id === j.type ? "selected" : ""}>${n.name}</option>`).join("");
+      const enh = Math.min(maxEnh, Math.max(0, j.grade - 3));
+      kindControl = `<span style="color:var(--dim);font-size:11px">jewel
+          <select class="jname" data-i="${i}" style="${inputStyle};padding:2px;max-width:200px">${nameOpts}</select></span>
+        <span style="color:var(--dim);font-size:11px">+
+          <select class="jenh" data-i="${i}" style="${inputStyle};padding:2px">
+            ${Array.from({length: maxEnh + 1}, (_, n) => `<option value="${n}" ${n===enh?"selected":""}>${n}</option>`).join("")}</select></span>`;
+    }
+    const effectLine = named
+      ? `<div class="note" style="margin-top:3px;color:#7fa6c2">effect: ${jewelEffect(j)}</div>` : "";
+    card.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="si eq" id="jname${i}" style="min-width:150px;color:var(--gold);font-weight:700">${jewelName(j)}</span>
+        <select class="jkind" data-i="${i}" style="${inputStyle}">
+          ${JEWEL_KINDS.map((g, gi) => `<option value="${gi}" ${gi===kind?"selected":""}>${g}</option>`).join("")}</select>
+        ${kindControl}
+        <button class="jmax dim" data-i="${i}" style="font-size:10px;padding:3px 8px">MAX STATS</button>
+        <span style="color:#51616f;font-size:10px">slot ${i+1}</span></div>
+      ${effectLine}
+      <div style="margin-top:4px">${statInputs}</div>`;
+    list.appendChild(card);
+  });
+}
+
+//Returns {name, color, next: {name, at} | null} for a score on a difficulty
+function gradeFor(diffIndex, score) {
+  const t = GRADES[diffIndex];
+  let idx = -1;
+  for (let i = 0; i < t.length; i++) if (score >= t[i]) idx = i;
+  const next = (idx + 1 < t.length) ? { name: GRADE_NAMES[idx + 1], at: t[idx + 1] } : null;
+  if (idx < 0) return { name: "F", color: "#9fb2c2", next };
+  return { name: GRADE_NAMES[idx], color: GRADE_COLORS[idx], next };
+}
+
+function post(msg) { if (window.chrome?.webview) window.chrome.webview.postMessage(JSON.stringify(msg)); }
+
+function banner(text, cls) {
+  const b = $("banner");
+  b.textContent = text; b.className = cls || ""; b.style.display = text ? "block" : "none";
+}
+
+function markEdited(key, yes) {
+  if (yes) edited[key] = true; else delete edited[key];
+  const n = Object.keys(edited).length;
+  $("chgLabel").textContent = `CHANGES (${n})`;
+  $("btnSave").disabled = (n === 0);
+}
+
+function wireNumeric(id, orig, key, max) {
+  const el = $(id);
+  el.value = orig;
+  el.oninput = () => {
+    el.value = el.value.replace(/[^0-9]/g, "").slice(0, 8);
+    if (max && +el.value > max) el.value = String(max);
+    markEdited(key, el.value !== String(orig));
+    if (id === "p4xp") renderRank(+el.value || 0);
+  };
+}
+
+function renderRank(xp) {
+  if (!DATA?.fourPlayer?.ranks) return;
+  const ladder = DATA.fourPlayer.ranks;
+  let cur = ladder[0], next = null;
+  for (const r of ladder) { if (xp >= r.minXp) cur = r; else { next = r; break; } }
+  $("p4rank").textContent = cur.name;
+  $("p4next").textContent = next
+    ? `${(next.minXp - xp).toLocaleString()} XP to ${next.name} (at ${next.minXp.toLocaleString()})`
+    : "Max rank.";
+}
+
+function render() {
+  const t3 = DATA.threePlayer, t4 = DATA.fourPlayer;
+  $("fileLabel").textContent = (tab === 3)
+    ? (t3.found ? t3.path.split("\\").pop() : "no 3-player save found")
+    : (t4.found ? t4.path.split("\\").pop() : "no 4-player save found");
+
+  //3P
+  if (t3.found) {
+    $("p3name").textContent = t3.name || t3.handle;
+    $("p3title").textContent = t3.prestigeTier > 0 ? `[tier ${t3.prestigeTier}]` : "";
+    $("p3stars").textContent = (t3.stars >= 0) ? t3.stars.toLocaleString() : "-";
+    wireNumeric("p3xp", t3.xp, "3p.xp", 99999998);
+    wireNumeric("p3statB", t3.statB, "3p.statB", 99999998);
+    wireNumeric("p3statC", t3.statC, "3p.statC", 99999998);
+    $("p3meta").textContent = `Handle ${t3.handle}. ` + (t3.warnings.join(" ") || "");
+    const g = $("p3grid"); g.innerHTML = "";
+    //Game order: first seven difficulties down the left column, last seven
+    //down the right (Practice|Inferno, V. Easy|Lunatic, ...)
+    function refreshTotal() {
+      let sum = 0;
+      for (let i = 0; i < 14; i++) sum += +($(`score${i}`)?.value || 0);
+      const text = t3.scoresFound ? sum.toLocaleString() : "-";
+      $("p3score").textContent = text;
+      const gt = $("p3gridTotal"); if (gt) gt.textContent = text;
+    }
+    //Reset star edit state from the freshly loaded data
+    starState = t3.difficulties.map(d => d.stars ? [...d.stars] : [0,0,0]);
+    starOrig  = t3.difficulties.map(d => d.stars ? [...d.stars] : [0,0,0]);
+
+    //Collection panel
+    const col = t3.collection;
+    $("collectionCard").style.display = (col && col.found) ? "" : "none";
+    if (col && col.found) {
+      colState = { gems: col.gems, equips: [...col.equips].map(v => Math.max(0, v)), owned: [...col.owned] };
+      colOrig  = { gems: col.gems, equips: [...colState.equips], owned: [...col.owned] };
+
+      const gemsEl = $("colGems");
+      gemsEl.value = col.gems;
+      gemsEl.oninput = () => {
+        gemsEl.value = gemsEl.value.replace(/[^0-9]/g, "").slice(0, 6);
+        colState.gems = +gemsEl.value || 0;
+        markEdited("3p.gems", colState.gems !== colOrig.gems);
+      };
+
+      renderCollection();
+    }
+
+    //Jewel inventory
+    const jw = t3.jewels;
+    $("jewelsCard").style.display = (jw && jw.found) ? "" : "none";
+    if (jw && jw.found) {
+      jewelState = jw.slots.map(s => ({ grade: s.grade, type: s.type, effectRoll: s.effectRoll, stats: [...s.stats] }));
+      jewelOrig = jw.slots.map(s => ({ grade: s.grade, type: s.type, effectRoll: s.effectRoll, stats: [...s.stats] }));
+      $("jewelShowEmpty").onchange = renderJewels;
+      renderJewels();
+    }
+
+    //Master / Ultimate Rune (5 slots; only unlocked ones are editable)
+    const mr = t3.masterRunes;
+    $("masterRunesCard").style.display = (mr && mr.found) ? "" : "none";
+    if (mr && mr.found) {
+      runeState = mr.slots.map(r => ({ unlocked: r.unlocked, modifier: r.modifier, enhance: r.enhance, stats: [...r.stats] }));
+      runeOrig  = mr.slots.map(r => ({ unlocked: r.unlocked, modifier: r.modifier, enhance: r.enhance, stats: [...r.stats] }));
+      renderMasterRunes();
+    }
+
+    //Combat gems
+    const cg = t3.combatGems;
+    $("gemsCard").style.display = cg ? "" : "none";
+    if (cg) {
+      gemState = [...cg.equips].map(v => Math.max(0, v));
+      gemOrig = [...gemState];
+      const byId = {}; cg.catalog.forEach(g => byId[g.id] = g);
+
+      const opts = '<option value="0">Empty</option>' +
+        cg.catalog.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
+      const slots = $("gemSlots"); slots.innerHTML = "";
+      for (let s = 0; s < 7; s++) {
+        const row = document.createElement("div");
+        row.className = "stat";
+        if (cg.unlocked[s]) {
+          const g = byId[gemState[s]];
+          row.innerHTML = `<label>Gem slot ${s + 1}:</label>
+            <select class="gemsel" data-s="${s}" style="background:#0c2233;border:1px solid var(--edge);color:#fff;padding:6px;width:210px">${opts}</select>
+            <span class="tip">?<span class="tipbox"><h4>${g ? g.name : "Empty"}</h4>${g ? g.effect : "No gem equipped."}</span></span>`;
+        } else {
+          row.innerHTML = `<label>Gem slot ${s + 1}:</label><span class="lock">locked (raise prestige tier)</span><span></span>`;
+        }
+        slots.appendChild(row);
+        const sel = row.querySelector("select");
+        if (sel) {
+          sel.value = String(gemState[s]);
+          if (sel.value !== String(gemState[s])) {
+            sel.insertAdjacentHTML("beforeend", `<option value="${gemState[s]}">Gem ${gemState[s]}</option>`);
+            sel.value = String(gemState[s]);
+          }
+          sel.onchange = () => {
+            gemState[s] = +sel.value;
+            const g2 = byId[gemState[s]];
+            const tb = sel.parentElement.querySelector(".tipbox");
+            if (tb) tb.innerHTML = `<h4>${g2 ? g2.name : "Empty"}</h4>${g2 ? g2.effect : "No gem equipped."}`;
+            markEdited(`3p.gem${s}`, gemState[s] !== gemOrig[s]);
+          };
+        }
+      }
+
+      const own = $("gemOwned");
+      if (!cg.ownedFound) {
+        gemOwnState = gemOwnOrig = null;
+        own.innerHTML = '<span class="ro">ownership unavailable</span>';
+      } else {
+        gemOwnState = new Set(cg.owned);
+        gemOwnOrig = new Set(cg.owned);
+        const renderOwn = () => {
+          own.innerHTML = cg.catalog.map(g => {
+            const on = gemOwnState.has(g.id);
+            return `<span class="itemtile${on ? " owned" : ""}" data-gid="${g.id}" title="${g.effect.replace(/"/g,"&quot;")}">${g.name}</span>`;
+          }).join("");
+        };
+        renderOwn();
+        own.onclick = (ev) => {
+          const tile = ev.target.closest(".itemtile"); if (!tile) return;
+          const id = +tile.dataset.gid;
+          if (gemOwnState.has(id)) gemOwnState.delete(id); else gemOwnState.add(id);
+          tile.classList.toggle("owned");
+          let changed = gemOwnState.size !== gemOwnOrig.size;
+          if (!changed) for (const v of gemOwnState) if (!gemOwnOrig.has(v)) { changed = true; break; }
+          markEdited("3p.gemOwn", changed);
+        };
+      }
+    }
+    for (let r = 0; r < 7; r++) {
+      for (const i of [r, r + 7]) {
+        const d = t3.difficulties[i];
+        const origTier = d.tier < 0 ? 0 : d.tier;
+        const origScore = d.score < 0 ? 0 : d.score;
+        //Full grade table for this difficulty's hover breakdown
+        const rows = GRADE_NAMES.map((n, gi) =>
+          `<tr><td style="color:${GRADE_COLORS[gi]}">${n}</td><td>${GRADES[i][gi].toLocaleString()}+</td></tr>`).join("");
+        const tipUp = (r >= 3) ? " tipUp" : "";   //open upward on lower rows so the table stays on screen
+        const gradeTipBox = `<span class="tip${tipUp}">?<span class="tipbox"><h4>${d.name.toUpperCase()} GRADES</h4>
+            Your best score here sets the grade letter and adds directly into your profile's Total
+            Score. Grade thresholds for this difficulty:
+            <table><tr><td style="color:#9fb2c2">F</td><td>below ${GRADES[i][0].toLocaleString()}</td></tr>${rows}</table></span></span>`;
+        const tierTipBox = `<span class="tip tipRight${tipUp}">?<span class="tipbox"><h4>TIER (0-7)</h4>
+            How far you have progressed on ${d.name}: the map raises it automatically at round
+            milestones, and some in-game purchases only unlock once your tier here is high enough
+            (3 to 6 depending on the item). Editable for recovery; 7 is the maximum the map ever
+            sets.</span></span>`;
+        //Earned star groups: [Chaos, Perfect, Co-op], each drawn as 5 milestone
+        //stars (1*-5*): gold = earned, grey = not. Click a star to set that count.
+        const st = d.stars;
+        const starHtml = st
+          ? ["C","P","Co"].map((g, gi) =>
+              `<span class="stargrp" style="margin-left:8px;font-size:12px"><span style="color:var(--dim)">${g}</span>` +
+              [0,1,2,3,4].map(s =>
+                `<span class="star" data-i="${i}" data-g="${gi}" data-s="${s}"
+                   style="cursor:pointer;font-size:14px;color:${s < st[gi] ? "var(--gold)" : "#31414f"}">★</span>`).join("") +
+              `</span>`).join("")
+          : "";
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.innerHTML = `<div><div class="nm" style="color:${DIFF_COLORS[i]}">${d.name}${gradeTipBox}</div>
+                            <div class="sc">${t3.scoresFound
+                              ? `<input class="scorein" id="score${i}" inputmode="numeric" value="${origScore}">`
+                              : "-"}</div>
+                            <div class="gradetip" id="tip${i}"></div></div>
+                          <div style="text-align:right"><div class="gr" id="grade${i}">-</div>
+                            <div id="stars${i}">${starHtml}</div>
+                            <div class="stars">tier <input class="tierin" id="tier${i}"
+                              inputmode="numeric" value="${origTier}">${tierTipBox}</div></div>`;
+        g.appendChild(cell);
+        const tierEl = cell.querySelector(".tierin");
+        tierEl.oninput = () => {
+          tierEl.value = tierEl.value.replace(/[^0-9]/g, "").slice(0, 1);
+          if (+tierEl.value > 7) tierEl.value = "7";
+          markEdited(`3p.tier${i}`, tierEl.value !== String(origTier));
+        };
+        const refreshGrade = () => {
+          const score = +($(`score${i}`)?.value || 0);
+          const gr = gradeFor(i, score);
+          const grEl = $(`grade${i}`);
+          grEl.textContent = gr.name;
+          grEl.style.color = gr.color;
+          $(`tip${i}`).textContent = gr.next
+            ? `${(gr.next.at - score).toLocaleString()} to ${gr.next.name} (at ${gr.next.at.toLocaleString()})`
+            : "max grade";
+        };
+        const scoreEl = cell.querySelector(".scorein");
+        if (scoreEl) scoreEl.oninput = () => {
+          scoreEl.value = scoreEl.value.replace(/[^0-9]/g, "").slice(0, 7);
+          markEdited(`3p.score${i}`, scoreEl.value !== String(origScore));
+          refreshTotal();
+          refreshGrade();
+        };
+        if (t3.scoresFound) refreshGrade();
+      }
+    }
+    refreshTotal();
+  }
+
+  //4P
+  if (t4.found) {
+    $("p4name").textContent = t4.handle;
+    wireNumeric("p4xp", t4.xp, "4p.xp", 9999999);
+    wireNumeric("p4tp", t4.tp, "4p.tp", 9999999);
+    wireNumeric("p4cl", t4.cl, "4p.cl", 9999999);
+    wireNumeric("p4tr", t4.tr, "4p.tr", 9999999);
+    wireNumeric("p4ts", t4.ts, "4p.ts", 9999999);
+    renderRank(t4.xp);
+    const r = $("p4runes"); r.innerHTML = "";
+    const entries = Object.entries(t4.runes || {});
+    if (entries.length) {
+      for (const [k, v] of entries) {
+        const div = document.createElement("div");
+        div.className = "rune";
+        div.innerHTML = `<div class="v">${v}</div><div class="k">${k}</div>`;
+        r.appendChild(div);
+      }
+      $("p4runenote").textContent = "Rune editing is coming once the rune guard is wired in; values shown are decoded from sldrune.SC2Bank.";
+    } else {
+      $("p4runenote").textContent = "No runes saved in sldrune.SC2Bank yet.";
+    }
+  }
+
+  edited = {}; markEdited("_", false); delete edited["_"];
+  $("chgLabel").textContent = "CHANGES (0)"; $("btnSave").disabled = true;
+}
+
+function switchTab(n) {
+  tab = n;
+  $("tab3").classList.toggle("active", n === 3);
+  $("tab4").classList.toggle("active", n === 4);
+  $("page3").classList.toggle("hidden", n !== 3);
+  $("page4").classList.toggle("hidden", n !== 4);
+  if (DATA) render();
+}
+
+$("tab3").onclick = () => switchTab(3);
+$("tab4").onclick = () => switchTab(4);
+$("btnRescan").onclick = () => { banner(""); post({ type: "rescan" }); };
+
+//Current (possibly edited) star counts per difficulty/group, plus originals
+let starState = [], starOrig = [];
+
+function starCountsFromState(i) { return starState[i] ? [...starState[i]] : [0,0,0]; }
+
+function repaintStars(i) {
+  document.querySelectorAll(`#stars${i} .star`).forEach(el => {
+    const g = +el.dataset.g, s = +el.dataset.s;
+    el.style.color = (s < starState[i][g]) ? "var(--gold)" : "#31414f";
+  });
+}
+
+function refreshStarsTotal() {
+  if (!DATA?.threePlayer?.found || DATA.threePlayer.stars < 0) return;
+  let total = DATA.threePlayer.stars;
+  for (let i = 0; i < 14; i++) {
+    if (!starState[i]) continue;
+    for (let g = 0; g < 3; g++) {
+      for (let s = 0; s < 5; s++) {
+        const was = s < starOrig[i][g], now = s < starState[i][g];
+        if (was !== now) total += (now ? 1 : -1) * DATA.threePlayer.difficulties[i].starValues[g][s];
+      }
+    }
+  }
+  $("p3stars").textContent = total.toLocaleString();
+}
+
+//Jewel edits (delegated change/click handlers; all controls are capped dropdowns)
+function jewelSetEnhance(j, enh) { j.grade = 3 + Math.max(0, Math.min(6, enh)); }
+document.addEventListener("change", ev => {
+  const t = ev.target;
+  if (!jewelState) return;
+  if (t.classList.contains("jstat")) {
+    const i = +t.dataset.i, s = +t.dataset.s;
+    jewelState[i].stats[s] = +t.value || 0;
+    const mult = DATA.threePlayer.jewels.statMultipliers[s];
+    const sv = t.parentElement.querySelector(".rsv");
+    if (sv) sv.textContent = "=" + (jewelState[i].stats[s] * mult) + ((s===7||s===3)?"":"%");
+    markJewelEdited(i);
+  } else if (t.classList.contains("jcolor")) {
+    const i = +t.dataset.i;
+    jewelState[i].type = +t.value || 1;
+    document.getElementById("jname" + i).textContent = jewelName(jewelState[i]);
+    markJewelEdited(i);
+  } else if (t.classList.contains("jname")) {
+    const i = +t.dataset.i;
+    jewelState[i].type = +t.value || 1;
+    markJewelEdited(i);
+    renderJewels();   //effect line + name update
+  } else if (t.classList.contains("jenh")) {
+    const i = +t.dataset.i;
+    jewelSetEnhance(jewelState[i], +t.value || 0);
+    document.getElementById("jname" + i).textContent = jewelName(jewelState[i]);
+    markJewelEdited(i);
+  } else if (t.classList.contains("jkind")) {
+    const i = +t.dataset.i, kind = +t.value, j = jewelState[i];
+    if (kind <= 2) { j.grade = kind; if (!(j.type >= 1 && j.type <= 4)) j.type = 1; }
+    else if (kind === 3) { if (j.grade < 3) j.grade = 3; if (!(j.type >= 1 && j.type <= 24)) j.type = 1; }
+    else { if (j.grade < 3) j.grade = 3; if (j.type < 51 || j.type > 56) j.type = 51; }
+    markJewelEdited(i);
+    renderJewels();   //different controls per kind
+  }
+});
+document.addEventListener("click", ev => {
+  const b = ev.target.closest?.(".jmax");
+  if (!b || !jewelState) return;
+  const i = +b.dataset.i, maxRoll = DATA.threePlayer.jewels.maxStatRoll ?? 5;
+  for (let s = 0; s < jewelState[i].stats.length; s++) jewelState[i].stats[s] = maxRoll;
+  markJewelEdited(i);
+  renderJewels();
+});
+function markJewelEdited(i) {
+  const o = jewelOrig[i], r = jewelState[i];
+  const changed = r.grade !== o.grade || r.type !== o.type || r.effectRoll !== o.effectRoll
+    || r.stats.some((v, k) => v !== o.stats[k]);
+  markEdited(`3p.jewel${i}`, changed);
+}
+
+//Master / Ultimate Rune editor (guided, capped)
+let runeState = null, runeOrig = null;
+function renderMasterRunes() {
+  const mr = DATA.threePlayer.masterRunes;
+  const list = document.getElementById("masterRuneList");
+  if (!list) return;
+  list.innerHTML = "";
+  const note = document.getElementById("masterRuneNote");
+  const unlocked = runeState.filter(r => r.unlocked).length;
+  if (note) note.textContent = `${unlocked} of 5 rune slots unlocked. Locked slots can't hold a rune until you unlock them in-game.`;
+  const inputStyle = "background:#0c2233;border:1px solid var(--edge);color:#fff;padding:4px";
+  runeState.forEach((r, i) => {
+    const card = document.createElement("div");
+    card.className = "slotcard";
+    card.style.cssText = "border:1px solid var(--edge);background:#081826;padding:8px 10px;margin:6px 0";
+    if (!r.unlocked) {
+      card.style.opacity = "0.55";
+      card.innerHTML = `<div style="display:flex;gap:8px;align-items:center">
+        <span class="si" style="min-width:60px;font-weight:700">Slot ${i + 1}</span>
+        <span class="lock">locked (unlock in-game to add a rune)</span></div>`;
+      list.appendChild(card);
+      return;
+    }
+    const modOpts = mr.modifiers.map(m =>
+      `<option value="${m.id}" ${m.id === r.modifier ? "selected" : ""}>${m.desc}</option>`).join("");
+    const statInputs = r.stats.map((v, si) => {
+      const max = mr.statMax[si] ?? 99;
+      const opts = Array.from({length: max + 1}, (_, n) =>
+        `<option value="${n}" ${n === Math.min(v, max) ? "selected" : ""}>${n}</option>`).join("");
+      return `<span style="display:inline-block;margin:2px 12px 2px 0;font-size:11px;color:var(--dim)">${mr.statNames[si]}
+        <select class="mrstat" data-i="${i}" data-s="${si}" style="${inputStyle};padding:2px">${opts}</select></span>`;
+    }).join("");
+    const enhOpts = Array.from({length: (mr.maxEnhance ?? 30) + 1}, (_, n) =>
+      `<option value="${n}" ${n === Math.min(r.enhance, mr.maxEnhance ?? 30) ? "selected" : ""}>${n}</option>`).join("");
+    card.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="si eq" style="min-width:60px;color:var(--gold);font-weight:700">Rune ${i + 1}</span>
+        <span style="color:var(--dim);font-size:11px">modifier
+          <select class="mrmod" data-i="${i}" style="${inputStyle};padding:2px;max-width:240px">${modOpts}</select></span>
+        <span style="color:var(--dim);font-size:11px">enhance +
+          <select class="mrenh" data-i="${i}" style="${inputStyle};padding:2px">${enhOpts}</select></span></div>
+      <div style="margin-top:4px">${statInputs}</div>`;
+    list.appendChild(card);
+  });
+}
+function markRuneEdited(i) {
+  const o = runeOrig[i], r = runeState[i];
+  const changed = r.modifier !== o.modifier || r.enhance !== o.enhance || r.stats.some((v, k) => v !== o.stats[k]);
+  markEdited(`3p.mrune${i}`, changed);
+}
+document.addEventListener("change", ev => {
+  const t = ev.target;
+  if (!runeState) return;
+  if (t.classList.contains("mrstat")) { runeState[+t.dataset.i].stats[+t.dataset.s] = +t.value || 0; markRuneEdited(+t.dataset.i); }
+  else if (t.classList.contains("mrmod")) { runeState[+t.dataset.i].modifier = +t.value || 0; markRuneEdited(+t.dataset.i); }
+  else if (t.classList.contains("mrenh")) { runeState[+t.dataset.i].enhance = +t.value || 0; markRuneEdited(+t.dataset.i); }
+});
+
+document.addEventListener("click", ev => {
+  const star = ev.target.closest?.(".star");
+  if (star) {
+    const i = +star.dataset.i, g = +star.dataset.g, s = +star.dataset.s;
+    //Click star N: set the group's count to N+1, or N if it was exactly N+1
+    //(so clicking the last lit star turns it off)
+    starState[i][g] = (starState[i][g] === s + 1) ? s : s + 1;
+    repaintStars(i);
+    markEdited(`3p.stars${i}g${g}`, starState[i][g] !== starOrig[i][g]);
+    refreshStarsTotal();
+    return;
+  }
+  if (ev.target?.id !== "btnAutoTiers") return;
+  for (let i = 0; i < 14; i++) {
+    const scoreEl = $(`score${i}`), tierEl = $(`tier${i}`);
+    if (!scoreEl || !tierEl) continue;
+    if (+scoreEl.value > 0 && +tierEl.value < 7) {
+      tierEl.value = "7";
+      tierEl.dispatchEvent(new Event("input"));
+      tierEl.value = "7";           //re-assert after the input filter
+      markEdited(`3p.tier${i}`, true);
+    }
+  }
+});
+$("btnRevert").onclick = () => { banner(""); if (DATA) render(); };
+function doSave3p(wipeAchievements) {
+  const tiers = [], scores = [], starGroups = [];
+  for (let i = 0; i < 14; i++) {
+    tiers.push(+($("tier" + i)?.value ?? 0) || 0);
+    scores.push(+($("score" + i)?.value ?? 0) || 0);
+    starGroups.push(starCountsFromState(i));
+  }
+  post({ type: "save3p", xp: +$("p3xp").value || 0, statB: +$("p3statB").value || 0,
+         statC: +$("p3statC").value || 0, tiers, scores, starGroups,
+         collection: colState ? { gems: colState.gems, equips: colState.equips, owned: colState.owned } : null,
+         gemEquips: gemState, gemOwned: gemOwnState ? [...gemOwnState] : null,
+         jewels: jewelState, masterRunes: runeState,
+         wipeAchievements: !!wipeAchievements });
+}
+$("btnSave").onclick = () => {
+  banner("Validating and saving...", "");
+  if (tab === 3) {
+    doSave3p(false);
+  } else {
+    post({ type: "save4p", xp: +$("p4xp").value || 0, tp: +$("p4tp").value || 0,
+           cl: +$("p4cl").value || 0, tr: +$("p4tr").value || 0, ts: +$("p4ts").value || 0 });
+  }
+};
+
+// Full achievement wipe: zeroes every achievement bit (resets profile Stars to 0),
+// for recovering a save a bad editor inflated past the real 210 cap. Two-click
+// confirm so it can't fire by accident; the save path still backs up first.
+const wipeAchBtn = document.getElementById("wipeAchBtn");
+if (wipeAchBtn) {
+  let armed = false, armTimer = null;
+  wipeAchBtn.onclick = () => {
+    if (tab !== 3) { banner("Switch to the 3-player save to wipe achievements.", "err"); return; }
+    if (!armed) {
+      armed = true;
+      wipeAchBtn.textContent = "⚠ Click again to confirm FULL wipe";
+      armTimer = setTimeout(() => { armed = false; wipeAchBtn.textContent = "Wipe ALL achievements (reset Stars to 0)"; }, 4000);
+      return;
+    }
+    clearTimeout(armTimer); armed = false;
+    wipeAchBtn.textContent = "Wipe ALL achievements (reset Stars to 0)";
+    banner("Wiping all achievements and saving...", "");
+    doSave3p(true);
+  };
+}
+
+const bmc = document.getElementById("bmcBtn");
+if (bmc) bmc.onclick = () => post({ type: "openUrl", url: "https://www.buymeacoffee.com/theionproject" });
+
+// ---- Hidden combine recipes (decoded from the map's own code) ----
+const RECIPES_3P = [
+  { cat: "Terran Bio", rows: [
+    ["Tauren Space Marine", "2× Warmonger", "SS+"],
+    ["Dominion Marauder", "2× Tauren Space Marine + 3× Hammer Securities", ""],
+    ["Tauren Toilet", "2× Tauren Space Marine + 1× Annihilator", ""],
+    ["Gabriel Tosh", "2× Spectre + 3× Hammer Securities", ""],
+    ["Murloc Marine", "3× Death Head + 2× Ravasaur", "Ravasaur burrowed"],
+    ["Stetmann", "1× Murloc Marine + 1× Tauren Toilet", ""],
+    ["Swann", "2× Dominion Marauder + 5× Auto Turret", "turrets = Raven spawns"],
+    ["Tychus", "1× Swann + 1× Stetmann", "both X+"],
+    ["Special Ops Nova", "1× Commando Raynor + 1× Tychus + 2× Omegalisk", "Raynor/Tychus SXD +300% +300 kills; Omegalisk X+ +150%"],
+  ]},
+  { cat: "Terran Mech", rows: [
+    ["Widow Mine", "12× Spider Mine", "spawned from Vulture"],
+    ["Warhound", "2× Spartan Company", "SS+"],
+    ["Laser Drill", "3× Siege Breaker + 2× A.R.E.S", ""],
+    ["Garbage", "2× Dark Zealot + 3× Diamondback", ""],
+    ["Nuclear Launcher", "1× Tauren Toilet + 2× Garbage + 1× Crimson Archon", ""],
+    ["Arch Fighter", "4× Arch Angel", "SSS+ · Merge Pad OFF"],
+    ["Pirate Capital Ship", "2× Arch Fighter + 1× Hyperion", "Hyperion X+ +90%"],
+    ["Raven", "2× Widow Mine + 3× Warhound + 1× Garbage", ""],
+    ["Hercules Bomber", "1× Raven + 1× Science Vessel", "both X+"],
+    ["Terra-Tron", "1× Gorgon Cruiser + 1× Pirate Capital Ship + 2× Swann", "Gorgon/Pirate SXD +300% +300 kills; Swann XD+"],
+  ]},
+  { cat: "Protoss Bio", rows: [
+    ["Crimson Archon", "4× Dark Archon", ""],
+    ["Lasarra", "1× Crimson Archon + 3× Stone Zealot", ""],
+    ["Dark Templar", "1× Dark High Templar + 1× Dark Zealot", "both SS+"],
+    ["Sentinel", "2× Dark Templar", "both SS"],
+    ["Centurion", "2× Dark Templar", "both SSS"],
+    ["Ascendant", "2× Sentinel + 2× Stone Zealot", ""],
+    ["Blood Hunter", "2× Centurion + 2× Purifier Adept", ""],
+    ["Karax", "2× Ascendant + 1× Hybrid Dominator", "Dominator X+"],
+    ["Alarak", "2× Blood Hunter + 1× Hybrid Dominator", "Dominator X+"],
+    ["Talandar", "1× Karax + 1× Alarak", "both X+ +90%"],
+    ["Amon", "1× Artanis + 1× Talandar + 2× Tal'darim Tempest", "Artanis/Talandar SXD +300% +300 kills; Tempest XD+"],
+  ]},
+  { cat: "Protoss Mech", rows: [
+    ["Energizer", "2× Dark Sentry", "SS+"],
+    ["Annihilator", "4× Dark Immortal", ""],
+    ["Warp Prism", "1× Energizer + 1× Annihilator", ""],
+    ["Mothership Core", "1× Warp Prism + 1× Void Ray", ""],
+    ["Tempest", "2× Havoc + 3× Dark Immortal", ""],
+    ["Purifier Mothership", "2× Wrathwalker + 1× Mothership Core", ""],
+    ["Tal'darim Tempest", "2× Tempest + 2× Crimson Archon", ""],
+    ["Tal'darim Mothership", "1× Purifier Mothership + 1× Tal'darim Tempest", "Purifier X+ +90%; Tempest X+"],
+    ["Mohandar", "1× Purifier Colossus + 4× Void Ray", "X+"],
+    ["Spear of Adun", "1× Selendis + 1× Tal'darim Mothership + 2× Karax", "Selendis/Mothership SXD +300% +300 kills; Karax X+ +150%"],
+    ["Super Space Starship", "1× Selendis + 1× Mohandar", "both X+ +90%"],
+  ]},
+  { cat: "Zerg", rows: [
+    ["Swarm Host", "2× Lurker (L2)", "SS+"],
+    ["Queen", "2× Swarm Host + 1× Ravasaur", ""],
+    ["Brood Lord", "2× Queen + 1× Kraith", ""],
+    ["Drone ×3", "2× Hydralisk (L2) + 1× Roach (L2)", "both burrowed"],
+    ["Spore Cannon", "12× Sunken Colony", "SSS+"],
+    ["Vile Roach", "3× Roach (L2) + 2× Dark Stalker", ""],
+    ["Omegalisk", "2× Hybrid Reaver + 3× Kerrigan", ""],
+    ["Torrasque", "1× Omegalisk + 2× Vile Roach", "Omegalisk X+ +90%"],
+    ["Xel'Naga Kerrigan", "1× K5 Kerrigan + 1× Torrasque + 2× Raven", "K5/Torrasque SXD +300% +300 kills; Raven X+ +150%"],
+  ]},
+  { cat: "Neutral & Hybrid", rows: [
+    ["Hybridlope", "1× Artosilope + 1× Tastelope", "both Lvl 7"],
+    ["Hybrid Nemesis", "1× Brood Lord + 2× Tassadar", "Brood Lord X+ +90%; Tassadar X+"],
+    ["Sarah Kerrigan", "1× Nova + 1× K5 Kerrigan", "both X+ +90%"],
+    ["Hybrid Behemoth", "1× Alarak + 2× Warfield", "Alarak X+ +90%; Warfield X+"],
+    ["Destroyer", "1× Hercules Bomber + 1× Mohandar", "both X+ +90%"],
+    ["Void Thrasher", "1× Destroyer + 1× Hybrid Nemesis", "both XD+ +200% Lvl 11"],
+    ["The Last Dominator", "1× Sarah Kerrigan + 1× Hybrid Behemoth", "both XD+ +200% Lvl 11, <100 kills"],
+  ]},
+  { cat: "Hidden prerequisite units (needed above, but not on the in-game recipe sheet)",
+    note: "Intermediate units several builds above require. No rank gate, just gather the units.", rows: [
+    ["Kraith", "4× Brutalisk + 1× Hybrid Reaver", "needed for K5 Kerrigan, Brood Lord, Overmind"],
+    ["Warfield", "4× Spectre + 1× Alexei Stukov", "needed for Commando Raynor, Hybrid Behemoth"],
+    ["Tassadar", "4× Purifier Adept + 1× Hybrid Dominator", "needed for Hybrid Nemesis, Overmind"],
+    ["Science Vessel", "4× A.R.E.S + 1× Odin", "needed for Hercules Bomber, Overmind"],
+    ["Purifier Colossus", "4× Instigator + 1× Wrathwalker", "needed for Mohandar, Overmind"],
+  ]},
+  { cat: "Secret units (in the code, not in public docs)", secret: true,
+    note: "Turn the merge pad OFF first, and own EXACTLY the counts listed. One spare ingredient (or an over-leveled one) silently blocks every recipe below.", rows: [
+    ["Viper", "1× Queen + 3× Drone", "the 3 Drones each SS+ (Queen: no rank req)"],
+    ["Nydus Destroyer", "4× Artosilope", "each X+, +200%, Lvl 7 (5600-6800 XP)"],
+    ["Overmind", "2× Hybridlope + 1× Tassadar + 1× Warfield + 1× Kraith + 1× Purifier Colossus + 1× Science Vessel", "Hybridlopes SXD+ & +300%; the 5 singles each XD+; you must own NO Overmind"],
+    ["BlackOps Liberator", "1× Hyperion + 1× Hercules Bomber", "both X+"],
+    ["Corsair", "1× Void Seeker + 1× Tal'darim Tempest", "both X+"],
+  ]},
+];
+
+// 4-player map (the 2014 "OLD" map). Decoded from its combine trigger code.
+// These combines are pure unit-count merges (no rank/behavior gates like the 3-player map).
+// Critter breeding easter egg intentionally omitted.
+const RECIPES_4P = [
+  { cat: "Terran", rows: [
+    ["Warmonger", "2× Marine", ""],
+    ["WarHound", "2× Spartan Company + 1× Siege Tank", ""],
+    ["Widow Mine", "12× Spider Mine", ""],
+    ["Raven", "2× WarHound + 2× Widow Mine + 1× Arch Angel", ""],
+    ["Drakken Laser Drill", "2× A.R.E.S + 3× Siege Breaker", ""],
+    ["Dominion Marauder", "4× Hammer Securities + 8× Infested Terran", ""],
+    ["Gabriel Tosh", "2× Spectre + 3× Hammer Securities", ""],
+    ["Tychus", "2× Alexei Stukov + 3× Jim Raynor", ""],
+    ["Warfield", "1× Alexei Stukov + 4× Spectre", ""],
+    ["Stetmann", "2× Death Head + 8× Infested Terran", ""],
+    ["Gorgon Cruiser", "1× Hyperion + 3× Alexei Stukov", ""],
+    ["Commando Raynor", "1× Nova + 6× Jim Raynor", ""],
+    ["Arch Fighter", "4× Arch Angel", ""],
+    ["Odin (alt)", "5× Blackhammer", "sheet only lists 2× Arch Angel"],
+  ]},
+  { cat: "Protoss", rows: [
+    ["Dark Immortal", "4× Immortal", ""],
+    ["Sentry", "2× Archon + 1× Dark Stalker + 1× Dark High Templar", ""],
+    ["Warp Prism", "1× Sentry + 1× Archon", ""],
+    ["Void Ray", "1× Warp Prism + 1× Hybrid Dominator", ""],
+    ["Tempest", "2× Tassadar + 3× Immortal", ""],
+    ["Colossus", "4× Stone Zealot + 1× Hybrid Dominator", ""],
+    ["MotherShip", "3× Zeratul + 2× Hybrid Dominator", ""],
+    ["Selendis", "1× MotherShip + 1× Void Seeker", ""],
+  ]},
+  { cat: "Zerg", rows: [
+    ["Swarm Host", "1× Lurker + 2× Hydralisk", ""],
+    ["Drone ×4", "2× Primal Hydralisk + 1× Primal Roach", ""],
+    ["Viper", "4× Variety Hydralisk + 4× Locust", ""],
+    ["Queen", "2× Swarm Host + 1× Ravasaur", ""],
+    ["Vile Roach", "3× Primal Roach + 2× Dark Stalker", ""],
+    ["Omegalisk", "3× Kerrigan + 2× Hybrid Reaver", ""],
+    ["Kraith", "4× Brutalisk + 1× Hybrid Reaver", ""],
+  ]},
+  { cat: "Hybrid & Special", rows: [
+    ["K5 Kerrigan", "2× Kerrigan + 1× Hybrid Reaver + 1× Leviathan", ""],
+    ["Sarah Kerrigan", "1× Nova + 1× K5 Kerrigan", ""],
+  ]},
+  { cat: "Joke units (map-maker easter eggs)", secret: true, rows: [
+    ["Tauren Space Marine", "1× Warmonger + 2× Marauder", ""],
+    ["Garbage", "4× Hammer Securities + 4× Diamondback", ""],
+    ["Tauren Toilet", "2× Tauren Space Marine + 1× Dark Immortal", ""],
+    ["Nuclear Launcher", "1× Garbage + 1× Tauren Toilet", "internally \"HanWinneR's NUKE SYSTEM\""],
+  ]},
+];
+
+const RECIPE_MAPS = {
+  "3p": { label: "3-Player Map", data: RECIPES_3P,
+    intro: "Decoded straight from the 3-player map's combine code. Requirements are strictly enforced in-game, "
+      + "if an ingredient isn't at the listed <b>rank</b> (C&lt;B&lt;A&lt;S&lt;SS&lt;SSS&lt;X&lt;XD&lt;SXD&lt;RXD), "
+      + "<b>+%</b> (kill-damage bonus), <b>+kills</b>, <b>level</b>, or state (e.g. burrowed), the combine silently does nothing. "
+      + "That's why some recipes seem 'broken'." },
+  "4p": { label: "4-Player Map (2014)", data: RECIPES_4P,
+    intro: "Decoded straight from the 4-player (2014) map's combine code. These are pure unit-count merges, "
+      + "gather the exact ingredients shown and the combine fires (no rank/behavior gates like the 3-player map). "
+      + "These are the recipes <b>not</b> shown on the in-game recipe sheet." },
+};
+let activeRecipeMap = "3p";
+
+function renderRecipeTabs() {
+  const tabs = $("recipeTabs");
+  if (!tabs) return;
+  tabs.innerHTML = Object.entries(RECIPE_MAPS).map(([key, m]) => {
+    const on = key === activeRecipeMap;
+    return `<button data-map="${key}" class="btn" style="cursor:pointer;padding:7px 16px;border-radius:8px;`
+      + `font:600 12px Consolas,monospace;letter-spacing:.03em;`
+      + `background:${on ? "#12283a" : "transparent"};color:${on ? "var(--cyan)" : "#7fa6c2"};`
+      + `border:1px solid ${on ? "var(--cyan)" : "var(--edge)"}">${m.label}</button>`;
+  }).join("");
+  tabs.querySelectorAll("button").forEach(b =>
+    b.onclick = () => { activeRecipeMap = b.dataset.map; renderRecipeModal(); });
+}
+
+function renderRecipeModal() {
+  const map = RECIPE_MAPS[activeRecipeMap];
+  renderRecipeTabs();
+  const intro = $("recipeIntro");
+  if (intro) intro.innerHTML = map.intro;
+  const body = $("recipeBody");
+  body.innerHTML = map.data.map(sec => {
+    const rows = sec.rows.map(([n, f, r]) =>
+      `<tr>
+         <td style="padding:4px 10px 4px 0;color:var(--gold);white-space:nowrap;font-weight:600">${n}</td>
+         <td style="padding:4px 10px 4px 0;color:var(--text)">${f}</td>
+         <td style="padding:4px 0;color:#7fa6c2;font-size:11px">${r || ""}</td>
+       </tr>`).join("");
+    const note = sec.note ? `<div class="note" style="margin:2px 0 6px">${sec.note}</div>` : "";
+    return `<div style="margin:14px 0">
+        <h3 style="margin:0 0 4px;color:${sec.secret ? "var(--cyan)" : "var(--gold)"}">${sec.cat}</h3>
+        ${note}
+        <table style="width:100%;border-collapse:collapse;font-size:13px">${rows}</table>
+      </div>`;
+  }).join("");
+}
+function openRecipes() { renderRecipeModal(); $("recipeModal").style.display = "block"; }
+function closeRecipes() { $("recipeModal").style.display = "none"; }
+$("recipesBtn").onclick = openRecipes;
+$("recipeClose").onclick = closeRecipes;
+$("recipeModal").addEventListener("click", ev => { if (ev.target.id === "recipeModal") closeRecipes(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeRecipes(); });
+
+if (window.chrome?.webview) {
+  window.chrome.webview.addEventListener("message", ev => {
+    const msg = (typeof ev.data === "string") ? JSON.parse(ev.data) : ev.data;
+    if (msg.type === "init") { DATA = msg; render(); banner(""); }
+    if (msg.type === "saveResult") banner(msg.message, msg.ok ? "ok" : "err");
+  });
+  post({ type: "ready" });
+} else {
+  banner("Running outside the app host: no bank access. Open through StarBank.", "err");
+}
+</script>
+</body>
+</html>
